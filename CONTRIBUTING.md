@@ -113,8 +113,14 @@ The project follows a structured process from development to production, using a
    - Make your changes
    - **Format:** Run `npm run format:check` to review formatting consistency. To automatically fix formatting issues, run `npm run format:write`.
    - **Lint:** `npm run lint` is available for additional feedback, but it is not currently treated as a required passing gate for every contribution.
-   - **Required local validation:** `npm test` and `npm run build`
-   - **IMPORTANT: Rebuild the action bundles** (this keeps `dist/` in sync): `npm run build`
+   - Run `npm test`, `npm run build`, and `npm run test:package` before opening a PR.
+   - The Action stays in tracked `dist/action/`. The npm CLI and library share a clean
+     TypeScript build in ignored `dist/npm/`. Only this directory is packaged from
+     `dist/`. The `prepack` hook regenerates it and validates the entry points.
+   - The package check installs a local tarball in a temporary project, checks library
+     exports, and exercises the CLI with synthetic credentials against a loopback
+     server. It needs npm registry access for dependencies and no OCI credentials.
+     CI requires it before semantic release. The beta job publishes the tested tarball.
    - Commit changes: `git commit -m "feat: add new feature"` following the [Conventional Commits](https://www.conventionalcommits.org/) format
    - Push to your feature branch: `git push origin feature/my-feature`
 

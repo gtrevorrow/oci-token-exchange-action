@@ -69,6 +69,9 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Verify installed npm package before semantic release
+        run: npm run test:package
+
       - name: Run Semantic Release
         id: semantic
         run: |
@@ -264,5 +267,8 @@ jobs:
           esac
           npm version "$RELEASE_VERSION" --no-git-tag-version
 
-      - name: Publish prerelease to npm
-        run: npm publish --tag beta
+      - name: Verify versioned npm prerelease
+        run: npm run test:package -- --output "$RUNNER_TEMP/prerelease.tgz"
+
+      - name: Publish tested prerelease to npm
+        run: npm publish "$RUNNER_TEMP/prerelease.tgz" --tag beta
