@@ -105,6 +105,11 @@ This project follows [Semantic Versioning](https://semver.org/) and uses [semant
 
 ## Development and Release Workflow
 
+The steps below describe the workflow on this branch. Before preparing a release,
+read the [seven-phase roadmap](./BUILD_RELEASE_PLAN.md#roadmap) and the proposed
+[GitHub Action release procedure](./BUILD_RELEASE_PLAN.md#independent-github-action-releases).
+The current `main` workflow can publish both the Action and npm package.
+
 The project follows a structured process from development to production, using a `develop` branch for integration and a `main` branch for releases.
 
 1. **Development Phase:**
@@ -113,8 +118,14 @@ The project follows a structured process from development to production, using a
    - Make your changes
    - **Format:** Run `npm run format:check` to review formatting consistency. To automatically fix formatting issues, run `npm run format:write`.
    - **Lint:** `npm run lint` is available for additional feedback, but it is not currently treated as a required passing gate for every contribution.
-   - **Required local validation:** `npm test` and `npm run build`
-   - **IMPORTANT: Rebuild the action bundles** (this keeps `dist/` in sync): `npm run build`
+   - Run `npm test`, `npm run build`, and `npm run test:package` before opening a PR.
+   - The Action stays in tracked `dist/action/`. The npm CLI and library share a clean
+     TypeScript build in ignored `dist/npm/`. Only this directory is packaged from
+     `dist/`. The `prepack` hook regenerates it and validates the entry points.
+   - The package check installs a local tarball in a temporary project, checks library
+     exports, and exercises the CLI with synthetic credentials against a loopback
+     server. It needs npm registry access for dependencies and no OCI credentials.
+     CI requires it before semantic release. The beta job publishes the tested tarball.
    - Commit changes: `git commit -m "feat: add new feature"` following the [Conventional Commits](https://www.conventionalcommits.org/) format
    - Push to your feature branch: `git push origin feature/my-feature`
 
@@ -161,8 +172,8 @@ The project follows a structured process from development to production, using a
 
 **Notes:**
 - All package publishing is handled by CI through npm trusted publishing; do not publish packages manually.
-- npm trusted publishing does not authorize `npm dist-tag` mutations. After a stable
-  release, a maintainer updates the applicable npm major-family tag with interactive
+- This project uses a separate maintainer step for npm major-family tags. After a
+  stable release, a maintainer updates the applicable tag with interactive
   authentication, for example:
   ```bash
   npm dist-tag add @gtrevorrow/oci-token-exchange@2.0.0 major-v2
