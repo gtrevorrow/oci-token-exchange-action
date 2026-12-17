@@ -27,12 +27,15 @@ jobs:
       # 3. Installs dependencies (including @vercel/ncc for bundling)
       - run: npm ci
 
-      # 4. Builds your action bundles (dist/main.js, dist/index.js, dist/cli.js)
+      # Build the tracked Action and isolated npm output.
       - run: npm run build
 
       # Run tests
       - name: Run tests
         run: npm test
+
+      - name: Test installed npm package
+        run: npm run test:package
 
       # Report formatting drift without making it a hard merge gate
       - name: Run format check

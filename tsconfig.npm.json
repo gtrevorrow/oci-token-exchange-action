@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist/npm",
+    "noEmitOnError": true
+  },
+  "include": ["src/cli.ts", "npm/index.ts"]
+}

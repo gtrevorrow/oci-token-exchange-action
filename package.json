@@ -22,19 +22,20 @@
         "oracle-cloud-infrastructure"
     ],
     "exports": {
-        ".": "./dist/main.js"
+        ".": "./dist/npm/npm/index.js"
     },
     "bin": {
-        "oci-token-exchange": "dist/cli.js"
+        "oci-token-exchange": "dist/npm/src/cli.js"
     },
     "engines": {
         "node": ">=22.14.0"
     },
     "scripts": {
         "build:action": "ncc build src/main.ts -o dist/action --source-map --license licenses.txt",
-        "build:library": "ncc build src/index.ts -o dist --source-map --license licenses.txt",
-        "build:cli": "ncc build src/cli.ts -o dist --source-map --license licenses.txt --target es2022",
-        "build": "npm run build:action && npm run build:library && npm run build:cli",
+        "build:npm": "node scripts/build-npm.cjs",
+        "build:library": "npm run build:npm",
+        "build:cli": "npm run build:npm",
+        "build": "npm run build:action && npm run build:npm",
         "bundle": "npm run format:write && npm run build",
         "format:write": "npx prettier --write \"src/**/*.ts\"",
         "format:check": "npx prettier --check \"src/**/*.ts\"",
@@ -42,13 +43,15 @@
         "package": "npm run build",
         "all": "npm run format:write && npm run lint && npm run build",
         "test": "jest",
-        "package:cli": "npm run build:cli && npm pack",
+        "prepack": "npm run build:npm",
+        "test:package": "node scripts/test-package.mjs",
+        "package:cli": "npm pack",
         "prepare": "husky install",
         "release": "semantic-release",
         "commit": "cz"
     },
     "files": [
-        "dist",
+        "dist/npm",
         "LICENSE.txt",
         "README.md"
     ],
