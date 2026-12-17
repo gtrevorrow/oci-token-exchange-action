@@ -105,6 +105,11 @@ This project follows [Semantic Versioning](https://semver.org/) and uses [semant
 
 ## Development and Release Workflow
 
+The steps below describe the workflow on this branch. Before preparing an npm-only
+release, read the [build and release plan](./BUILD_RELEASE_PLAN.md). It records
+the proposed separation of npm and GitHub Action releases, the compatibility
+checks and the recovery procedure. The current `main` workflow can publish both.
+
 The project follows a structured process from development to production, using a `develop` branch for integration and a `main` branch for releases.
 
 1. **Development Phase:**
@@ -167,8 +172,8 @@ The project follows a structured process from development to production, using a
 
 **Notes:**
 - All package publishing is handled by CI through npm trusted publishing; do not publish packages manually.
-- npm trusted publishing does not authorize `npm dist-tag` mutations. After a stable
-  release, a maintainer updates the applicable npm major-family tag with interactive
+- This project uses a separate maintainer step for npm major-family tags. After a
+  stable release, a maintainer updates the applicable tag with interactive
   authentication, for example:
   ```bash
   npm dist-tag add @gtrevorrow/oci-token-exchange@2.0.0 major-v2
