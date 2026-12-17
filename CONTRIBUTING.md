@@ -105,10 +105,10 @@ This project follows [Semantic Versioning](https://semver.org/) and uses [semant
 
 ## Development and Release Workflow
 
-The steps below describe the workflow on this branch. Before preparing an npm-only
-release, read the [build and release plan](./BUILD_RELEASE_PLAN.md). It records
-the proposed separation of npm and GitHub Action releases, the compatibility
-checks and the recovery procedure. The current `main` workflow can publish both.
+The steps below describe the workflow on this branch. Before preparing a release,
+read the [seven-phase roadmap](./BUILD_RELEASE_PLAN.md#roadmap) and the proposed
+[GitHub Action release procedure](./BUILD_RELEASE_PLAN.md#independent-github-action-releases).
+The current `main` workflow can publish both the Action and npm package.
 
 The project follows a structured process from development to production, using a `develop` branch for integration and a `main` branch for releases.
 

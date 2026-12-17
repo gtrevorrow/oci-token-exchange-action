@@ -1,16 +1,37 @@
 # Build and release plan
 
-**Decision recorded 2026-12-17. Implementation pending.** Ship a narrowly scoped
-npm security patch while keeping the production GitHub Action unchanged. A
-maintainer must explicitly choose the artifact and distribution channel for each
-release. A successful build alone must never publish a stable release.
+**Decision recorded 2026-12-17.** Separate the build, validation and release
+decisions for the GitHub Action and the npm CLI/library. One maintainer must be
+able to release or recover either product independently. A successful build
+alone must never publish a stable release.
+
+**Current position.** Packaging changes and a beta consumer test exist. The
+production workflow still couples both releases. The first milestone is a
+compatible npm patch with the Action frozen. The remaining work covers CLI
+modernization, future Action releases and ongoing release controls.
 
 This plan supplements [CONTRIBUTING.md](./CONTRIBUTING.md). The version numbers
 below are targets. Recheck the registry and remote refs before every release.
 Keep incident details and sensitive evidence in the [private security
 process](./SECURITY.md).
 
-## Release sequence
+## Roadmap
+
+| Phase | Deliverable | What can go live |
+| --- | --- | --- |
+| [1. Baseline](#phase-1--capture-production-behaviour) | Reproducible customer fixtures and recovery targets | Nothing |
+| [2. Patch](#phase-2--isolate-the-npm-fix) | Minimal CLI and library change on the stable contract | Nothing |
+| [3. Release controls](#phase-3--separate-builds-and-release-authority) | Independent workflows, version proposals and recovery drill | Reviewed workflow changes only |
+| [4. Validation](#phase-4--qualify-the-final-artifact) | Tested, versioned artifact and evidence tied to its digest | Nothing |
+| [5. Release](#phase-5--publish-and-verify-the-npm-patch) | Explicitly approved npm patch and consumer verification | npm patch only |
+| [6. Modernization](#phase-6--modernize-the-cli-with-compatibility) | Opt-in changes, API compatibility and migration guide | Separate beta, then an approved minor or major |
+| [7. Ongoing controls](#phase-7--review-release-controls-and-recovery) | Rehearsed recovery and review of publishing permissions | No automatic changes |
+
+The [GitHub Action release procedure](#independent-github-action-releases)
+can run separately once phase 3 is proven and the npm patch freeze has ended.
+It has no dependency on the CLI modernization schedule.
+
+### Version targets
 
 | Target | Scope | Decision |
 | --- | --- | --- |
@@ -36,7 +57,8 @@ The Action runs [`dist/action/index.js`](./action.yml) independently. The npm
 tarball is therefore the compatibility baseline for the CLI and library, even
 where it differs from the [v2 release notes](https://github.com/gtrevorrow/oci-token-exchange-action/releases/tag/v2.0.0).
 
-[PR #86](https://github.com/gtrevorrow/oci-token-exchange-action/pull/86)
+The [packaging change](https://github.com/gtrevorrow/oci-token-exchange-action/commit/d96c2227eea75ab77bc016f430e604af8582c4ec)
+originally proposed in [PR #86](https://github.com/gtrevorrow/oci-token-exchange-action/pull/86)
 introduces a clean npm build and installed-package tests. Its beta job tests and
 publishes one tarball. Its stable job still tests before semantic-release sets
 the final version. The package test also expects the new session layout.
@@ -67,34 +89,158 @@ npm view @gtrevorrow/oci-token-exchange dist-tags --json
 npm view @gtrevorrow/oci-token-exchange@2.0.0 dist.integrity
 ```
 
-## Transition before the first stable npm patch
+## Implementation phases
 
-1. **Capture the baseline.** Record the remote branch and tag SHAs, npm dist-tags,
-   the stable tarball's `dist.integrity` and the last known-good workflow revision.
-   Run compatibility fixtures against the installed stable package using synthetic
-   data. Keep secrets and raw credential-bearing output out of the evidence.
-2. **Build through review.** Follow the [PR process](./CONTRIBUTING.md#pull-request-process)
-   into `develop`. Isolate release controls and the patch from unrelated changes.
-   Prepare any required `main` change as a narrowly scoped, reviewed change against
-   the production baseline. Record the selected commits and reconcile them with
-   `develop`. Stop if the proposed merge changes the Action runtime.
-3. **Disarm automatic publication first.** Rehearse the workflow transition without
-   write or publish permissions. Before landing it, pause the existing automatic
-   release path and account for queued or running builds. Prevent build-back
-   commits on `main`. Verify a push, a rerun and a docs-only change cannot publish,
-   rebuild the live Action or move tags. Check the resulting remote tree again.
-4. **Separate release decisions.** Retain Conventional Commits and semantic-release
-   for version and release-note proposals. Review the actual changes per channel
-   against its last release and link the relevant PRs. The npm job must have no
-   GitHub release or tag writes. The Action job must have no npm publication step.
-   Record the source SHA for each version even when channel versions diverge.
-   For a future Action release, test the exact commit first, create a versioned
-   tag and smoke-test it before moving any floating Action tags.
-5. **Rehearse recovery** with a disposable package or isolated test refs before
-   enabling stable publication. One maintainer must be able to stop and recover
-   either channel without a second reviewer or a working candidate workflow.
+### Phase 1 — Capture production behaviour
 
-## Compatibility checks required for the patch
+Refresh the [production snapshot](#production-snapshot). Save the known-good
+workflow revision, the exact npm archive and integrity value, and the Action
+tree at each production ref. Record any differences between refs. Reproduce
+customer commands on fresh and reused runners with synthetic inputs. Keep only
+sanitized results. Never retain raw logs containing credentials.
+
+**Exit when** the same fixtures can compare an installed candidate against the
+published CLI, library and Action. The maintainer can identify the last safe
+target for each channel or explain why recovery would require a forward fix.
+
+### Phase 2 — Isolate the npm fix
+
+Prepare a dedicated patch through the [PR process](./CONTRIBUTING.md#pull-request-process)
+into `develop`. Reproduce the stable package from reviewed source. Account for
+differences between that source and what shipped before changing logging.
+Use an allowlist of safe diagnostics for success, retries and errors. Keep
+the stable input, output, credential layout and library contracts. Leave new
+token modes, path selection and unrelated dependency changes for separate PRs.
+
+Reuse the clean packaging and installed-test approach from the packaging branch
+where compatible. Verify that both entry points resolve to freshly built code.
+Run the regression test against the old archive with synthetic data to prove it
+detects the problem, then against the fix.
+
+**Exit when** the package diff is explained, the regression test passes on the
+candidate and the production Action files and modes are unchanged. Keep the
+modernization beta separate from the patch candidate.
+
+### Phase 3 — Separate builds and release authority
+
+Implement the controls in a separate PR. Rehearse them without publication or
+repository writes. Keep integration on `develop`. If the default branch must
+change, prepare a narrow, reviewed PR against the production baseline and
+reconcile those commits with `develop`. Never promote unrelated runtime changes.
+
+| Event or decision | Allowed result | Forbidden side effects |
+| --- | --- | --- |
+| PR, push to `develop`, or push to `main` | Build, compare and test the selected commit | Production build-back commits, publication or tag moves |
+| Version and notes proposal | List affected products, commits, PRs, proposed versions and changelogs | Release commits, tags, uploads or publication |
+| Approved npm prerelease or stable release | Publish the tested archive to the selected npm channel | GitHub releases or Git tag changes |
+| Approved Action release | Release the tested SHA and explicitly selected Git refs | npm publication or npm dist-tag changes |
+
+1. **Make builds reproducible.** Separate the tracked Action bundle from clean
+   npm output. Compare generated files in CI. Remove or constrain automatic
+   commits so a build cannot replace a reviewed `main` tree. Pin validation and
+   release jobs to the same full SHA, even if the branch advances.
+2. **Separate version history.** Keep Conventional Commits and use the
+   semantic-release analyzer and notes generator in a read-only proposal step.
+   Track each channel's last released SHA and version independently. Review
+   shared changes for both. Avoid running the current combined publishing plugins
+   in that step. Test npm-only, Action-only, shared, breaking and docs-only
+   histories. Check generated notes against the PRs and actual artifacts.
+3. **Make approval specific.** Show the product, version, SHA, artifact digest
+   or Action tree, requested tag moves and previous values. Accept one explicit
+   maintainer decision. Invalidate it on any change. Serialize promotions and
+   reject stale or duplicate requests. Keep publication privileges out of PR jobs.
+4. **Rehearse failure and cutover.** Test cancellation, failed checks, a stale
+   SHA, a digest mismatch and partial publication on isolated targets. Follow
+   [single-maintainer recovery](#single-maintainer-recovery) with the candidate
+   workflow unavailable. Before merging the controls, pause old publication and
+   build-back paths and account for queued runs. Verify the resulting remote
+   tree and effective workflows before enabling the new release jobs.
+
+**Exit when** a routine merge and a rerun cannot publish, each release path can
+change only its intended channel, and one maintainer can recover either channel.
+If this cannot be demonstrated, keep stable releases paused.
+
+### Phase 4 — Qualify the final artifact
+
+Choose the patch version, pack once and run the [compatibility checks](#compatibility-checks)
+against that archive. Use a protected GitLab.com consumer job with its own OIDC
+token and a read-only OCI test tenancy. Transfer only the verified tarball to
+the job. Keep real credentials out of debug tests. Compare the Action tree to
+the refreshed production baseline, including the proposed merge result.
+
+**Exit when** the SHA, package version, SHA-512, test results, PRs, release notes
+and recovery targets are recorded together. Rebuilds require fresh validation.
+A passing beta smoke test alone cannot qualify the stable artifact.
+
+### Phase 5 — Publish and verify the npm patch
+
+Use the [npm release checklist](#npm-release-checklist). Confirm the approved
+version is still unused. Publish that archive from trusted CI. Verify an
+exact-version install and rerun consumer checks before advancing any remaining
+floating tags. Compare actual tag resolutions and the Action tree to the
+recorded plan. Stop and use the recovery procedure on any unexpected change.
+
+**Exit when** the registry digest matches, the intended npm tags and consumer
+checks pass, and GitHub Action refs remain unchanged by publication. Record
+upgrade guidance for pinned and locked consumers and the separate v1 decision.
+
+### Phase 6 — Modernize the CLI with compatibility
+
+Return to the clean shared build and [credential layout decision](#credential-layout-decision).
+Start from the patched contract. Preserve the legacy function, config and type
+names alongside the documented API. Exercise both call styles, UPST by default,
+opt-in RPST, and omitted, explicit and invalid layout options. Ensure all output
+paths match the selected profile. Keep the Action configuration independent.
+
+Use a fresh beta version and the same packaging checklist. Test the GitLab.com
+consumer, a self-managed GitLab installation with valid OCI trust, Bitbucket
+and library consumers. Distinguish blocked trust setup from a successful test.
+Publish a migration guide with before-and-after paths and working examples.
+Reconcile the README and release notes with what is in the installed package.
+
+**Exit when** existing workloads pass unchanged and the new options pass their
+own tests. Only then consider a separately approved 2.x minor. Defer incompatible
+defaults or API removals to a major release with migration steps and an explicit
+decision about ongoing support for the prior major.
+
+### Phase 7 — Review release controls and recovery
+
+After the first independent releases and whenever permissions or workflows
+change, compare the release record with registry metadata, Git refs and consumer
+results. Rehearse recovery with one maintainer. Review failed promotions, stale
+approvals, test gaps and differences between generated notes and shipped code.
+Update [CONTRIBUTING.md](./CONTRIBUTING.md) as each workflow becomes operational.
+
+**Deferred.** Keep [npm staged publishing](https://docs.npmjs.com/staged-publishing/)
+out of the initial rollout. Reconsider it if the publisher can be limited to
+staging and the separate npm 2FA approval can replace a redundant approval
+without obstructing emergency recovery.
+
+**Exit when** the review records what worked, any follow-up changes and the
+next recovery exercise. Additional reviewers remain optional.
+
+## Independent GitHub Action releases
+
+An npm release never authorizes an Action release. When an Action change is
+needed, apply the following steps independently.
+
+1. Review the Action-specific version proposal and release notes. Compare the
+   candidate against the live Action manifest, runtime, bundled code, input
+   defaults, output paths and credential handling. Explain every intended change.
+2. Exercise the candidate by full SHA from a separate consumer workflow. Verify
+   GitHub OIDC, the OCI read-only call and permissions without rebuilding the
+   Action in the consumer. Keep the existing [published v2 smoke test](./.github/workflows/published-v2-smoke.yml)
+   as a control. It only exercises `@v2`.
+3. Treat landing runtime changes on `main` as a production deployment. Obtain the
+   maintainer decision before that merge. Compare the resulting tree and smoke-test
+   the exact resulting SHA. If the tree differs, stop, assess `@main` and recover
+   before creating any tag.
+4. Create the immutable version tag and GitHub release for the verified SHA.
+   Test that tag before moving any approved floating tags. Smoke-test each
+   updated ref and `@main`, verify npm tags were untouched and save the results.
+   Use the [recovery procedure](#single-maintainer-recovery) on failure.
+
+## Compatibility checks
 
 Run the same fixtures against the installed `2.0.0` baseline and the final
 candidate. Allow the intended logging change. Reject unexplained differences.
@@ -132,7 +278,7 @@ reject unknown values. Resolve the layout once for writes, config and outputs.
 Keep safe profile validation. Never infer the mode from existing files, duplicate
 keys, create compatibility symlinks or reuse old credentials after failure.
 
-## Release checklist for the proposed npm workflow
+## npm release checklist
 
 - [ ] Select one reviewed full commit SHA, version, target tags and release notes.
       Verify the version is unused. Serialize releases and stop on unexpected
@@ -160,10 +306,6 @@ keys, create compatibility symlinks or reuse old credentials after failure.
 - [ ] Confirm GitHub refs and Action files remain as expected. Record the run,
       approver, timestamps, final tag values, digest and consumer test results.
       Include guidance for customers pinned to older versions.
-
-**Deferred:** [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
-Revisit a separate npm 2FA approval if the publisher is restricted to staging
-and recovery has been rehearsed. The current plan uses one maintainer decision.
 
 ## Single-maintainer recovery
 
